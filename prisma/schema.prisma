@@ -1,0 +1,198 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  STUDENT
+  TEACHER
+  PARENT
+  ADMIN
+}
+
+enum AgeGroup {
+  YOUNG
+  TEEN
+}
+
+model User {
+  id            String    @id @default(cuid())
+  email         String?   @unique
+  phone         String?   @unique
+  name          String
+  age           Int
+  ageGroup      AgeGroup
+  role          Role      @default(STUDENT)
+  password      String?
+  emailVerified Boolean   @default(false)
+  phoneVerified Boolean   @default(false)
+  parentId      String?
+  parent        User?     @relation("ParentChild", fields: [parentId], references: [id])
+  children      User[]    @relation("ParentChild")
+  approved      Boolean   @default(false)
+  avatar        String?
+  points        Int       @default(0)
+  level         Int       @default(1)
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+  
+  projects      Project[]
+  progress      Progress[]
+  achievements  Achievement[]
+  posts         Post[]
+  comments      Comment[]
+  assignments   Assignment[]
+  submissions   Submission[]
+  chatMessages  ChatMessage[]
+}
+
+model Project {
+  id          String   @id @default(cuid())
+  title       String
+  description String
+  category    String
+  difficulty  String
+  steps       Json
+  images      String[]
+  userId      String
+  user        User     @relation(fields: [userId], references: [id])
+  published   Boolean  @default(false)
+  likes       Int      @default(0)
+  views       Int      @default(0)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+}
+
+model Lesson {
+  id          String     @id @default(cuid())
+  title       String
+  description String
+  category    String
+  ageGroup    AgeGroup
+  content     Json
+  videoUrl    String?
+  duration    Int
+  order       Int
+  createdAt   DateTime   @default(now())
+  updatedAt   DateTime   @updatedAt
+  
+  progress    Progress[]
+  quizzes     Quiz[]
+}
+
+model Quiz {
+  id          String   @id @default(cuid())
+  lessonId    String
+  lesson      Lesson   @relation(fields: [lessonId], references: [id])
+  questions   Json
+  passingScore Int     @default(70)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+}
+
+model Progress {
+  id          String   @id @default(cuid())
+  userId      String
+  user        User     @relation(fields: [userId], references: [id])
+  lessonId    String
+  lesson      Lesson   @relation(fields: [lessonId], references: [id])
+  completed   Boolean  @default(false)
+  score       Int?
+  timeSpent   Int      @default(0)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  
+  @@unique([userId, lessonId])
+}
+
+model Achievement {
+  id          String   @id @default(cuid())
+  userId      String
+  user        User     @relation(fields: [userId], references: [id])
+  title       String
+  description String
+  icon        String
+  points      Int
+  unlockedAt  DateTime @default(now())
+}
+
+model Post {
+  id          String    @id @default(cuid())
+  userId      String
+  user        User      @relation(fields: [userId], references: [id])
+  title       String
+  content     String
+  images      String[]
+  category    String
+  likes       Int       @default(0)
+  approved    Boolean   @default(false)
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+  
+  comments    Comment[]
+}
+
+model Comment {
+  id          String   @id @default(cuid())
+  postId      String
+  post        Post     @relation(fields: [postId], references: [id])
+  userId      String
+  user        User     @relation(fields: [userId], references: [id])
+  content     String
+  approved    Boolean  @default(false)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+}
+
+model Assignment {
+  id          String       @id @default(cuid())
+  teacherId   String
+  teacher     User         @relation(fields: [teacherId], references: [id])
+  title       String
+  description String
+  dueDate     DateTime
+  points      Int
+  createdAt   DateTime     @default(now())
+  updatedAt   DateTime     @updatedAt
+  
+  submissions Submission[]
+}
+
+model Submission {
+  id           String     @id @default(cuid())
+  assignmentId String
+  assignment   Assignment @relation(fields: [assignmentId], references: [id])
+  userId       String
+  user         User       @relation(fields: [userId], references: [id])
+  content      String
+  files        String[]
+  score        Int?
+  feedback     String?
+  submittedAt  DateTime   @default(now())
+  gradedAt     DateTime?
+}
+
+model ChatMessage {
+  id          String   @id @default(cuid())
+  userId      String
+  user        User     @relation(fields: [userId], references: [id])
+  message     String
+  response    String
+  safe        Boolean  @default(true)
+  createdAt   DateTime @default(now())
+}
+
+model Robot {
+  id          String   @id @default(cuid())
+  name        String
+  type        String
+  status      String   @default("offline")
+  lastSeen    DateTime?
+  config      Json
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+}
