@@ -1,3 +1,6 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
 generator client {
   provider = "prisma-client-js"
 }
@@ -7,6 +10,327 @@ datasource db {
   url      = env("DATABASE_URL")
 }
 
+model User {
+  id            String    @id @default(cuid())
+  email         String    @unique
+  phone         String?   @unique
+  name          String
+  age           Int
+  role          Role      @default(STUDENT)
+  avatar        String?
+  isVerified    Boolean   @default(false)
+  otpCode       String?
+  otpExpires    DateTime?
+  parentId      String?
+  parent        User?     @relation("ParentChild", fields: [parentId], references: [id])
+  children      User[]    @relation("ParentChild")
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  // Relations
+  accounts      Account[]
+  sessions      Session[]
+  robots        Robot[]
+  projects      Project[]
+  lessons       LessonProgress[]
+  quizzes       QuizAttempt[]
+  posts         CommunityPost[]
+  comments      Comment[]
+  likes         Like[]
+  achievements  Achievement[]
+  assignments   Assignment[] @relation("TeacherAssignments")
+  submissions   Submission[]
+  chatbotMessages ChatbotMessage[]
+
+  @@map("users")
+}
+
+model Account {
+  id                String  @id @default(cuid())
+  userId            String
+  type              String
+  provider          String
+  providerAccountId String
+  refresh_token     String? @db.Text
+  access_token      String? @db.Text
+  expires_at        Int?
+  token_type        String?
+  scope             String?
+  id_token          String? @db.Text
+  session_state     String?
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([provider, providerAccountId])
+  @@map("accounts")
+}
+
+model Session {
+  id           String   @id @default(cuid())
+  sessionToken String   @unique
+  userId       String
+  expires      DateTime
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("sessions")
+}
+
+model VerificationToken {
+  identifier String
+  token      String   @unique
+  expires    DateTime
+
+  @@unique([identifier, token])
+  @@map("verificationtokens")
+}
+
+model Robot {
+  id          String   @id @default(cuid())
+  name        String
+  type        String
+  userId      String
+  isConnected Boolean  @default(false)
+  lastSeen    DateTime?
+  config      Json?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("robots")
+}
+
+model Project {
+  id          String      @id @default(cuid())
+  title       String
+  description String?
+  type        ProjectType
+  content     Json
+  isPublic    Boolean     @default(false)
+  userId      String
+  likes       Int         @default(0)
+  views       Int         @default(0)
+  createdAt   DateTime    @default(now())
+  updatedAt   DateTime    @updatedAt
+
+  user     User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  comments Comment[]
+  likes    Like[]
+  tags     ProjectTag[]
+
+  @@map("projects")
+}
+
+model ProjectTag {
+  id        String @id @default(cuid())
+  name      String
+  projectId String
+
+  project Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
+
+  @@unique([projectId, name])
+  @@map("project_tags")
+}
+
+model CommunityPost {
+  id        String   @id @default(cuid())
+  title     String
+  content   String
+  userId    String
+  likes     Int      @default(0)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  user     User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  comments Comment[]
+  likes    Like[]
+
+  @@map("community_posts")
+}
+
+model Comment {
+  id        String   @id @default(cuid())
+  content   String
+  userId    String
+  projectId String?
+  postId    String?
+  createdAt DateTime @default(now())
+
+  user    User            @relation(fields: [userId], references: [id], onDelete: Cascade)
+  project Project?        @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  post    CommunityPost?  @relation(fields: [postId], references: [id], onDelete: Cascade)
+
+  @@map("comments")
+}
+
+model Like {
+  id        String   @id @default(cuid())
+  userId    String
+  projectId String?
+  postId    String?
+  createdAt DateTime @default(now())
+
+  user    User            @relation(fields: [userId], references: [id], onDelete: Cascade)
+  project Project?        @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  post    CommunityPost?  @relation(fields: [postId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, projectId])
+  @@unique([userId, postId])
+  @@map("likes")
+}
+
+model Lesson {
+  id          String   @id @default(cuid())
+  title       String
+  description String
+  subject     String
+  gradeLevel  Int
+  content     Json
+  quizId      String?
+  createdAt   DateTime @default(now())
+
+  quiz         Quiz?           @relation(fields: [quizId], references: [id])
+  progress     LessonProgress[]
+
+  @@map("lessons")
+}
+
+model LessonProgress {
+  id        String            @id @default(cuid())
+  userId    String
+  lessonId  String
+  completed Boolean           @default(false)
+  score     Int?
+  completedAt DateTime?
+
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  lesson Lesson @relation(fields: [lessonId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, lessonId])
+  @@map("lesson_progress")
+}
+
+model Quiz {
+  id        String        @id @default(cuid())
+  title     String
+  questions Json
+  lessonId  String?       @unique
+  createdAt DateTime      @default(now())
+
+  lesson   Lesson?        @relation(fields: [lessonId], references: [id])
+  attempts QuizAttempt[]
+
+  @@map("quizzes")
+}
+
+model QuizAttempt {
+  id        String   @id @default(cuid())
+  userId    String
+  quizId    String
+  answers   Json
+  score     Int
+  completed Boolean  @default(false)
+  createdAt DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  quiz Quiz @relation(fields: [quizId], references: [id], onDelete: Cascade)
+
+  @@map("quiz_attempts")
+}
+
+model Challenge {
+  id          String   @id @default(cuid())
+  title       String
+  description String
+  type        String
+  requirements Json
+  reward      Json
+  startDate   DateTime
+  endDate     DateTime
+  createdAt   DateTime @default(now())
+
+  participants ChallengeParticipant[]
+
+  @@map("challenges")
+}
+
+model ChallengeParticipant {
+  id          String   @id @default(cuid())
+  userId      String
+  challengeId String
+  status      String   @default("joined")
+  progress    Json
+  completedAt DateTime?
+
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  challenge Challenge @relation(fields: [challengeId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, challengeId])
+  @@map("challenge_participants")
+}
+
+model Achievement {
+  id          String   @id @default(cuid())
+  userId      String
+  type        String
+  title       String
+  description String
+  icon        String
+  unlockedAt  DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("achievements")
+}
+
+model Assignment {
+  id          String     @id @default(cuid())
+  title       String
+  description String
+  type        String
+  dueDate     DateTime
+  teacherId   String
+  classId     String?
+  requirements Json
+  createdAt   DateTime   @default(now())
+
+  teacher     User        @relation("TeacherAssignments", fields: [teacherId], references: [id])
+  submissions Submission[]
+
+  @@map("assignments")
+}
+
+model Submission {
+  id           String   @id @default(cuid())
+  assignmentId String
+  studentId    String
+  content      Json
+  grade        Int?
+  feedback     String?
+  submittedAt  DateTime @default(now())
+  gradedAt     DateTime?
+
+  assignment Assignment @relation(fields: [assignmentId], references: [id], onDelete: Cascade)
+  student     User      @relation(fields: [studentId], references: [id], onDelete: Cascade)
+
+  @@unique([assignmentId, studentId])
+  @@map("submissions")
+}
+
+model ChatbotMessage {
+  id        String   @id @default(cuid())
+  userId    String
+  message   String
+  response  String
+  isVoice   Boolean  @default(false)
+  ageGroup  String
+  createdAt DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("chatbot_messages")
+}
+
 enum Role {
   STUDENT
   TEACHER
@@ -14,185 +338,9 @@ enum Role {
   ADMIN
 }
 
-enum AgeGroup {
-  YOUNG
-  TEEN
-}
-
-model User {
-  id            String    @id @default(cuid())
-  email         String?   @unique
-  phone         String?   @unique
-  name          String
-  age           Int
-  ageGroup      AgeGroup
-  role          Role      @default(STUDENT)
-  password      String?
-  emailVerified Boolean   @default(false)
-  phoneVerified Boolean   @default(false)
-  parentId      String?
-  parent        User?     @relation("ParentChild", fields: [parentId], references: [id])
-  children      User[]    @relation("ParentChild")
-  approved      Boolean   @default(false)
-  avatar        String?
-  points        Int       @default(0)
-  level         Int       @default(1)
-  createdAt     DateTime  @default(now())
-  updatedAt     DateTime  @updatedAt
-  
-  projects      Project[]
-  progress      Progress[]
-  achievements  Achievement[]
-  posts         Post[]
-  comments      Comment[]
-  assignments   Assignment[]
-  submissions   Submission[]
-  chatMessages  ChatMessage[]
-}
-
-model Project {
-  id          String   @id @default(cuid())
-  title       String
-  description String
-  category    String
-  difficulty  String
-  steps       Json
-  images      String[]
-  userId      String
-  user        User     @relation(fields: [userId], references: [id])
-  published   Boolean  @default(false)
-  likes       Int      @default(0)
-  views       Int      @default(0)
-  createdAt   DateTime @default(now())
-  updatedAt   DateTime @updatedAt
-}
-
-model Lesson {
-  id          String     @id @default(cuid())
-  title       String
-  description String
-  category    String
-  ageGroup    AgeGroup
-  content     Json
-  videoUrl    String?
-  duration    Int
-  order       Int
-  createdAt   DateTime   @default(now())
-  updatedAt   DateTime   @updatedAt
-  
-  progress    Progress[]
-  quizzes     Quiz[]
-}
-
-model Quiz {
-  id          String   @id @default(cuid())
-  lessonId    String
-  lesson      Lesson   @relation(fields: [lessonId], references: [id])
-  questions   Json
-  passingScore Int     @default(70)
-  createdAt   DateTime @default(now())
-  updatedAt   DateTime @updatedAt
-}
-
-model Progress {
-  id          String   @id @default(cuid())
-  userId      String
-  user        User     @relation(fields: [userId], references: [id])
-  lessonId    String
-  lesson      Lesson   @relation(fields: [lessonId], references: [id])
-  completed   Boolean  @default(false)
-  score       Int?
-  timeSpent   Int      @default(0)
-  createdAt   DateTime @default(now())
-  updatedAt   DateTime @updatedAt
-  
-  @@unique([userId, lessonId])
-}
-
-model Achievement {
-  id          String   @id @default(cuid())
-  userId      String
-  user        User     @relation(fields: [userId], references: [id])
-  title       String
-  description String
-  icon        String
-  points      Int
-  unlockedAt  DateTime @default(now())
-}
-
-model Post {
-  id          String    @id @default(cuid())
-  userId      String
-  user        User      @relation(fields: [userId], references: [id])
-  title       String
-  content     String
-  images      String[]
-  category    String
-  likes       Int       @default(0)
-  approved    Boolean   @default(false)
-  createdAt   DateTime  @default(now())
-  updatedAt   DateTime  @updatedAt
-  
-  comments    Comment[]
-}
-
-model Comment {
-  id          String   @id @default(cuid())
-  postId      String
-  post        Post     @relation(fields: [postId], references: [id])
-  userId      String
-  user        User     @relation(fields: [userId], references: [id])
-  content     String
-  approved    Boolean  @default(false)
-  createdAt   DateTime @default(now())
-  updatedAt   DateTime @updatedAt
-}
-
-model Assignment {
-  id          String       @id @default(cuid())
-  teacherId   String
-  teacher     User         @relation(fields: [teacherId], references: [id])
-  title       String
-  description String
-  dueDate     DateTime
-  points      Int
-  createdAt   DateTime     @default(now())
-  updatedAt   DateTime     @updatedAt
-  
-  submissions Submission[]
-}
-
-model Submission {
-  id           String     @id @default(cuid())
-  assignmentId String
-  assignment   Assignment @relation(fields: [assignmentId], references: [id])
-  userId       String
-  user         User       @relation(fields: [userId], references: [id])
-  content      String
-  files        String[]
-  score        Int?
-  feedback     String?
-  submittedAt  DateTime   @default(now())
-  gradedAt     DateTime?
-}
-
-model ChatMessage {
-  id          String   @id @default(cuid())
-  userId      String
-  user        User     @relation(fields: [userId], references: [id])
-  message     String
-  response    String
-  safe        Boolean  @default(true)
-  createdAt   DateTime @default(now())
-}
-
-model Robot {
-  id          String   @id @default(cuid())
-  name        String
-  type        String
-  status      String   @default("offline")
-  lastSeen    DateTime?
-  config      Json
-  createdAt   DateTime @default(now())
-  updatedAt   DateTime @updatedAt
+enum ProjectType {
+  ROBOTICS
+  CODING
+  DIY
+  SCIENCE
 }
